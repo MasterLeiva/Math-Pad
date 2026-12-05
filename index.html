@@ -68,6 +68,9 @@ header .sp{flex:1}
 
 <style>
 .page{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 2px 0 var(--line);overflow:hidden}
+.who{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--rule)}
+.who label{flex:none;font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--mute)}
+.who input,.row input#who2{flex:1;min-width:0;min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;font-size:17px}
 .prob{padding:12px 14px 14px;border-bottom:2px solid var(--acc);background:light-dark(#fffaf8,#201a19)}
 .ph{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .ph b{font-size:13px;letter-spacing:.04em;color:var(--acc);margin-right:auto}
@@ -107,6 +110,7 @@ code{background:var(--rule);padding:1px 5px;border-radius:5px;overflow-wrap:anyw
 </style>
 <main id="write">
   <div class="page">
+    <div class="who"><label for="who">NAME</label><input id="who" placeholder="Who solved this? e.g. David Leiva" maxlength="60" autocomplete="name"></div>
     <section class="prob">
       <div class="ph"><b>PROBLEM</b>
         <button id="pPhoto">Add photo</button><input type="file" id="pFile" accept="image/*" hidden>
@@ -144,6 +148,7 @@ textarea.tex{width:100%;min-height:220px;border:1px solid var(--line);border-rad
     <div class="row"><span>Text size</span><div class="row" id="sizes"></div></div>
     <div class="row"><span>Equations</span><div class="row" id="aligns"></div></div>
     <div class="row"><span>PDF page</span><div class="row" id="pages"></div></div>
+    <div class="row"><span>Solved by</span><input id="who2" placeholder="Your name" maxlength="60" autocomplete="name"></div>
     <div class="row"><span>Footer</span><input id="foot" placeholder="Optional, e.g. Mr. Leiva · Algebra I" maxlength="80"></div>
   </div>
   <div class="shot"><img id="shot" alt="Your solution rendered as an image"><div class="busy" id="busy">Rendering…</div></div>
@@ -171,6 +176,8 @@ textarea.tex{width:100%;min-height:220px;border:1px solid var(--line);border-rad
 .toast button{min-height:36px;background:none;color:inherit;border-color:#fff5}
 #stage{position:fixed;left:-10000px;top:0;width:720px}
 .card{width:720px;padding:44px 48px 40px;font-family:"Atkinson Hyperlegible",sans-serif;line-height:1.5;background:var(--cb);color:var(--ci)}
+.card .by{font-size:.74em;color:var(--cm);margin:-.5em 0 1em;padding-bottom:.55em;border-bottom:1px solid var(--cl)}
+.card .by b{color:var(--ci)}
 .card .lab{font-weight:700;color:var(--ca);font-size:.68em;letter-spacing:.06em;margin-bottom:.35em}
 .card .pb{border:2px solid var(--cl);border-radius:14px;padding:.6em .8em .4em;margin-bottom:1.1em}
 .card .pb img{display:block;max-width:100%;border-radius:8px;margin:.2em 0 .5em}
@@ -206,7 +213,7 @@ const SAMPLE=()=>({sample:true,problem:{text:'A rectangle is $3$ cm longer than 
 ]});
 const THEMES={paper:{n:'Paper',b:'#ffffff',i:'#15181c',a:'#d43f26',m:'#6b7178',l:'#e2e4e7'},chalk:{n:'Chalkboard',b:'#20392c',i:'#f3f1e7',a:'#f2d26b',m:'#b9c7bd',l:'#3d5a49'},night:{n:'Night',b:'#14171b',i:'#eef0f2',a:'#ff7a5c',m:'#99a1aa',l:'#2c3136'},blue:{n:'Blueprint',b:'#0f3a6b',i:'#f2f7fd',a:'#8fd3ff',m:'#b3c9e2',l:'#2b5584'}};
 const SIZES={S:20,M:23,L:27};
-let doc,opt={theme:'paper',size:'M',align:'left',page:'letter',foot:'',full:false};
+let doc,opt={theme:'paper',size:'M',align:'left',page:'letter',foot:'',name:'',full:false};
 try{doc=JSON.parse(localStorage.getItem(KEY)||'null');Object.assign(opt,JSON.parse(localStorage.getItem(KEY+'.opt')||'{}'))}catch(e){}
 if(!doc||!Array.isArray(doc.lines))doc=SAMPLE();
 doc.problem=doc.problem||{text:'',img:''};
@@ -475,6 +482,7 @@ const escT=s=>s.replace(/\\/g,'\\textbackslash{}').replace(/([&%#_{}])/g,'\\$1')
 const texText=t=>String(t||'').split(/(\$[^$]+\$)/).map(s=>s.length>2&&s[0]==='$'&&s.at(-1)==='$'?s:escT(s)).join('');
 function toLatex(full){
   const out=[],p=doc.problem,hasP=(p.text||'').trim()||p.img;
+  if((opt.name||'').trim())out.push('\\textit{Solution by '+escT(opt.name.trim())+'}');
   if(hasP){out.push('\\textbf{Problem.} '+texText(p.text));if(p.img)out.push('\\begin{center}\n\\includegraphics[width=0.8\\linewidth]{problem.jpg}\n\\end{center}');out.push('\\textbf{Solution.}')}
   let group=[];
   const flush=()=>{if(!group.length)return;out.push(group.length===1?'\\[\n'+group[0]+'\n\\]':'\\begin{gather*}\n'+group.join(' \\\\\n')+'\n\\end{gather*}');group=[]};
@@ -500,6 +508,7 @@ function buildCard(){
   c.className='card'+(opt.align==='center'?' cen':'');c.style.cssText=`--cb:${T.b};--ci:${T.i};--ca:${T.a};--cm:${T.m};--cl:${T.l};font-size:${SIZES[opt.size]||23}px`;
   const add=(tag,cls,parent=c)=>{const e=document.createElement(tag);if(cls)e.className=cls;parent.append(e);return e};
   const p=doc.problem,hasP=(p.text||'').trim()||p.img;
+  if((opt.name||'').trim()){const w=add('div','by');w.append('Solution by ');const nb=document.createElement('b');nb.textContent=opt.name.trim();w.append(nb)}
   if(hasP){const b=add('div','pb');add('div','lab',b).textContent='PROBLEM';if((p.text||'').trim())inline(add('p','',b),p.text);if(p.img){const im=add('img','',b);im.src=p.img}add('div','lab').textContent='SOLUTION'}
   for(const l of doc.lines){
     if(l.t==='math'&&l.x)add('div','eq').append(tex(l.x,true));
@@ -556,6 +565,9 @@ function drawOpts(){
   $('#foot').value=opt.foot||'';
 }
 $('#foot').oninput=()=>{opt.foot=$('#foot').value;refresh();save()};
+const setWho=(v,from)=>{opt.name=v;if(from!=='who')$('#who').value=v;if(from!=='who2')$('#who2').value=v;save();if(!$('#exp').classList.contains('hide'))refresh()};
+$('#who').value=$('#who2').value=opt.name||'';
+$('#who').oninput=e=>setWho(e.target.value,'who');$('#who2').oninput=e=>setWho(e.target.value,'who2');
 
 /* ---------- tabs ---------- */
 function tab(w){
