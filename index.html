@@ -124,7 +124,7 @@ code{background:var(--rule);padding:1px 5px;border-radius:5px;overflow-wrap:anyw
     <div class="lines" id="lines"></div>
     <div class="endadd"><button id="eMath">+ ∑ Math line</button><button id="eText">+ T Text line</button><button id="eElim">+ ⊞ Elimination</button></div>
   </div>
-  <p class="hint">Return makes a new line. Tap ∑ / T at the left of a line to switch it between math and text. In text lines, wrap math in dollar signs like <code>$x^2$</code>. Inside a math line, the <b>Aa</b> key types words and <b>∑</b> goes back to math. To cross out (cancel) terms, select them and tap the struck-through key on the 123 tab; hold it for other styles. <b>Elimination</b> stacks a system of equations with like terms lined up and a line under the sum.</p>
+  <p class="hint">Tap the round <b>keyboard button</b> (bottom right) to open or close the math keyboard; scrolling never opens it. Return makes a new line. Tap ∑ / T at the left of a line to switch it between math and text. In text lines, wrap math in dollar signs like <code>$x^2$</code>. Inside a math line, the <b>Aa</b> key types words and <b>∑</b> goes back to math. To cross out (cancel) terms, select them and tap the struck-through key on the 123 tab; hold it for other styles. <b>Elimination</b> stacks a system of equations with like terms lined up and a line under the sum.</p>
 </main>
 
 <style>
@@ -172,6 +172,9 @@ textarea.tex{width:100%;min-height:220px;border:1px solid var(--line);border-rad
 .modal .box{width:min(560px,100%);background:var(--card);border-radius:16px;padding:14px;display:grid;gap:10px}
 .modal h3{margin:0;font-size:18px}
 .modal math-field{display:block;width:100%;font-size:24px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:var(--bg);color:var(--ink)}
+.kbtn{position:fixed;right:16px;bottom:calc(16px + var(--kb,0px));z-index:25;width:58px;height:58px;min-height:58px;border-radius:50%;padding:0;border:0;background:var(--acc);color:#fff;display:grid;place-items:center;box-shadow:0 4px 14px #0004;transition:bottom .2s}
+.kbtn svg{width:28px;height:28px}
+.kbtn[aria-pressed=true]{background:var(--ink);color:var(--card)}
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:30;background:var(--ink);color:var(--card);border-radius:12px;padding:6px 6px 6px 14px;display:flex;align-items:center;gap:10px;font-size:15px;max-width:92vw;min-height:44px}
 .toast button{min-height:36px;background:none;color:inherit;border-color:#fff5}
 #stage{position:fixed;left:-10000px;top:0;width:720px}
@@ -189,6 +192,7 @@ textarea.tex{width:100%;min-height:220px;border:1px solid var(--line);border-rad
 .card svg{max-width:100%;height:auto}
 </style>
 <div id="stage"></div>
+<button id="kbtn" class="kbtn" aria-label="Open math keyboard" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M7 14h10"/></svg></button>
 <div id="toast" class="toast hide"><span id="toastMsg"></span><button id="toastBtn" class="hide">Undo</button></div>
 <div id="modal" class="modal hide"><div class="box"><h3>Insert math into the text line</h3><div id="modalMf"></div><div class="acts"><button id="mCancel">Cancel</button><button class="pri" id="mOk">Insert</button></div></div></div>
 
@@ -279,16 +283,37 @@ if(vk){try{vk.layouts=LAYOUTS;vk.editToolbar='none'}catch(e){}}
 const isTouch=matchMedia('(pointer: coarse)').matches;
 const clean=t=>t.replace(/\\placeholder(\[[^\]]*\])?\{[^}]*\}/g,'\\square ').trim();
 function mathField(o,ph){
-  const m=document.createElement('math-field');
+  const m=document.createElement('math-field');m.mathVirtualKeyboardPolicy='manual';
   m.value=o.v||'';if(ph)m.setAttribute('placeholder',ph);
   m.addEventListener('input',()=>{o.v=m.value;try{o.x=clean(m.getValue('latex-expanded'))}catch(e){o.x=m.value}changed()});
-  m.addEventListener('focusin',()=>{if(!isTouch&&vk)vk.show()});
   return m;
 }
 if(vk&&vk.addEventListener)vk.addEventListener('geometrychange',()=>{
-  const h=vk.visible?vk.boundingRect.height:0;document.body.style.paddingBottom=h+'px';
+  const h=vk.visible?vk.boundingRect.height:0;document.body.style.paddingBottom=h+'px';document.documentElement.style.setProperty('--kb',h+'px');
+  const kb=$('#kbtn');kb.setAttribute('aria-pressed',!!vk.visible);kb.setAttribute('aria-label',vk.visible?'Close math keyboard':'Open math keyboard');
   const a=document.activeElement;if(h&&a&&a.tagName==='MATH-FIELD'&&!a.closest('.modal'))a.scrollIntoView({block:'center',behavior:'smooth'});
 });
+
+/* ---------- keyboard only opens from the button ---------- */
+let lastMf=null;
+function showKb(){if(vk&&vk.show)vk.show({animate:true})}
+document.addEventListener('focusin',e=>{
+  const t=e.target;
+  if(t&&t.tagName==='MATH-FIELD'){lastMf=t;return}
+  if(t&&t.closest&&(t.closest('.ML__keyboard')||t.id==='kbtn'))return;
+  if(vk&&vk.visible&&vk.hide)vk.hide();
+});
+$('#kbtn').addEventListener('pointerdown',e=>e.preventDefault());
+$('#kbtn').onclick=()=>{
+  if(!vk)return;
+  if(vk.visible){vk.hide();return}
+  let f=document.activeElement&&document.activeElement.tagName==='MATH-FIELD'?document.activeElement:null;
+  if(!f&&lastMf&&lastMf.isConnected&&!lastMf.closest('.hide'))f=lastMf;
+  if(!f&&cur){const el=document.querySelector(`.ln[data-id="${cur}"] math-field`);if(el)f=el}
+  if(!f)f=[...document.querySelectorAll('#lines math-field')].pop();
+  if(!f){newLine('math',cur);return}
+  f.focus();showKb();
+};
 
 /* ---------- MathJax rendering ---------- */
 const mjOK=()=>window.MathJax&&MathJax.tex2svg;
@@ -341,7 +366,7 @@ function focusLine(id,atEnd=true){
 function showTA(el){const r=el.querySelector('.r'),t=el.querySelector('textarea');if(r){r.classList.add('hide');t.classList.remove('hide');grow(t)}}
 function newLine(t,after,v=''){
   const l=L(t,v),i=after?idx(after):-1;if(t==='elim')l.rows=[{op:'',v:'',x:''},{op:'+',v:'',x:'',line:true},{op:'',v:'',x:''}];doc.lines.splice(i<0?doc.lines.length:i+1,0,l);
-  render();changed(true);requestAnimationFrame(()=>focusLine(l.id));return l;
+  render();changed(true);requestAnimationFrame(()=>{focusLine(l.id);if(t!=='text')showKb()});return l;
 }
 function delLine(id,focusPrev){
   const i=idx(id);if(i<0)return;doc.lines.splice(i,1);
@@ -468,7 +493,7 @@ mField.addEventListener('beforeinput',e=>{if(e.inputType==='insertLineBreak'){e.
 $('#bInl').onclick=()=>{
   const el=document.querySelector(`.ln[data-id="${cur}"]`),t=el&&el.querySelector('textarea');if(!t)return;
   mTarget={t,l:doc.lines[idx(cur)],pos:[t.selectionStart??t.value.length,t.selectionEnd??t.value.length]};
-  mField.value='';mObj.v=mObj.x='';$('#modal').classList.remove('hide');setTimeout(()=>mField.focus(),60);
+  mField.value='';mObj.v=mObj.x='';$('#modal').classList.remove('hide');setTimeout(()=>{mField.focus();showKb()},60);
 };
 function closeModal(){$('#modal').classList.add('hide');vk&&vk.hide&&vk.hide();mTarget=null}
 $('#mCancel').onclick=closeModal;
@@ -572,7 +597,7 @@ $('#who').oninput=e=>setWho(e.target.value,'who');$('#who2').oninput=e=>setWho(e
 /* ---------- tabs ---------- */
 function tab(w){
   $('#tWrite').setAttribute('aria-selected',w==='write');$('#tExp').setAttribute('aria-selected',w==='exp');
-  $('#write').classList.toggle('hide',w!=='write');$('#exp').classList.toggle('hide',w!=='exp');$('#tools').classList.toggle('hide',w!=='write');
+  $('#write').classList.toggle('hide',w!=='write');$('#exp').classList.toggle('hide',w!=='exp');$('#tools').classList.toggle('hide',w!=='write');$('#kbtn').classList.toggle('hide',w!=='write');
   if(w==='exp'){vk&&vk.hide&&vk.hide();document.activeElement&&document.activeElement.blur&&document.activeElement.blur();drawOpts();refresh()}
 }
 $('#tWrite').onclick=()=>tab('write');$('#tExp').onclick=()=>tab('exp');
