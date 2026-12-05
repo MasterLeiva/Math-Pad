@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solution Pad</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap">
+<style>
+/* VOICE: a calm teacher's notebook — quick, plain, exact.
+   IDEA: a ruled page you write a worked solution on line by line, math and words, then tear off and send.
+   PICTURE: the page itself — problem at the top, ruled lines below, a big symbol keyboard docked underneath.
+   COLOUR and TYPE: white paper on graph-paper desk, graphite ink, one red-pencil accent; Atkinson Hyperlegible.
+   LAYOUT: one column ≤ 780px; sticky Write/Export tabs and a line toolbar; keyboard docks at the bottom. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f2,#111315);--card:light-dark(#fff,#1b1e21);--ink:light-dark(#16191d,#eceef0);--mute:light-dark(#5b626a,#9da5ae);--line:light-dark(#dcdfe3,#30353a);--rule:light-dark(#e9ecef,#262a2e);--grid:light-dark(#e8eae5,#191c1f);--acc:light-dark(#d43f26,#ff6e52);--soft:light-dark(#fdeeea,#3a211c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background-color:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px;color:var(--ink);font:17px/1.5 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:780px;margin:0 auto;padding:0 max(3vw,10px) 40px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-weight:700}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:flex-end;gap:12px;padding:18px 0 10px}
+header h1{font-size:clamp(28px,6vw,36px);line-height:1.05;margin:0}
+header p{margin:4px 0 0;color:var(--mute);font-size:15px}
+header .sp{flex:1}
+.top{position:sticky;top:0;z-index:6;background:var(--bg);padding:6px 0 8px}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.tabs button{border:0;background:none;color:var(--mute)}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--card)}
+.tools{display:flex;gap:6px;overflow-x:auto;padding-top:8px;scrollbar-width:none}
+.tools button{flex:none;min-height:40px;padding:0 11px;font-size:14px;display:flex;align-items:center;gap:6px;border-radius:10px}
+.tools svg{width:18px;height:18px}
+.tools .sep{flex:none;width:1px;background:var(--line);margin:4px 2px}
+.note{font-size:14px;color:var(--mute);margin:2px 0 10px}
+</style>
+<div class="wrap">
+<header>
+  <div><h1>Solution Pad</h1><p>A notebook for math: write the solution line by line, then export it.</p></div>
+  <span class="sp"></span>
+  <button id="newBtn" title="Start a blank page">New</button>
+</header>
+<div class="top">
+  <div class="tabs" role="tablist"><button role="tab" id="tWrite" aria-selected="true">Write</button><button role="tab" id="tExp" aria-selected="false">Export</button></div>
+  <div class="tools" id="tools">
+    <button id="bUndo" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg></button>
+    <button id="bRedo" aria-label="Redo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 000 10h3"/></svg></button>
+    <span class="sep"></span>
+    <button id="bMath">+ ∑ Math line</button>
+    <button id="bText">+ T Text line</button>
+    <button id="bInl" disabled>Insert math in text</button>
+    <span class="sep"></span>
+    <button id="bUp" aria-label="Move line up" disabled>↑</button>
+    <button id="bDown" aria-label="Move line down" disabled>↓</button>
+    <button id="bDel" disabled>Delete line</button>
+  </div>
+</div>
+<p class="note" id="sampleNote">This is a sample — edit it, or tap New for a blank page.</p>
+
+<style>
+.page{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 2px 0 var(--line);overflow:hidden}
+.prob{padding:12px 14px 14px;border-bottom:2px solid var(--acc);background:light-dark(#fffaf8,#201a19)}
+.ph{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ph b{font-size:13px;letter-spacing:.04em;color:var(--acc);margin-right:auto}
+.ph button{min-height:36px;font-size:14px;padding:0 12px;border-radius:99px}
+#pText{width:100%;margin-top:8px;border:1px dashed var(--line);border-radius:10px;background:var(--card);padding:8px 10px;font-size:17px;resize:none;overflow:hidden;min-height:64px}
+#pRend{margin-top:8px;overflow-x:auto;font-size:18px;line-height:1.6}
+#pRend:empty{display:none}
+#pImgBox{position:relative;margin-top:8px}
+#pImgBox img{display:block;max-width:100%;max-height:360px;border-radius:10px;border:1px solid var(--line)}
+.solh{padding:10px 14px 0;font-size:13px;letter-spacing:.04em;color:var(--mute);font-weight:700}
+.lines{padding:4px 0 10px}
+.ln{display:flex;align-items:flex-start;border-bottom:1px solid var(--rule);min-height:52px}
+.ln.cur{background:light-dark(#fbf3f1,#221b1a)}
+.gut{flex:none;width:40px;min-height:52px;border:0;border-radius:0;background:none;padding:0;color:var(--mute);font:700 15px/1 "Atkinson Hyperlegible",sans-serif}
+.ln.cur .gut{color:var(--acc)}
+.lb{flex:1;padding:6px 10px 6px 0;display:flex;align-items:center;min-height:52px}
+.lb math-field{display:block;width:100%;font-size:24px;border:0;background:transparent;color:var(--ink);padding:2px 0;outline:none;--caret-color:var(--acc);--selection-background-color:var(--soft);--contains-highlight-background-color:transparent;--placeholder-color:var(--mute)}
+math-field::part(menu-toggle),math-field::part(virtual-keyboard-toggle){display:none}
+.lb textarea{width:100%;border:0;background:transparent;font-size:18px;line-height:1.45;resize:none;overflow:hidden;padding:6px 0;outline:none}
+.lb .r{width:100%;font-size:18px;line-height:1.6;padding:6px 0;cursor:text;overflow-x:auto}
+.endadd{display:flex;gap:8px;padding:10px 14px 14px}
+.endadd button{flex:1;border-style:dashed;min-height:48px}
+.hint{font-size:14px;color:var(--mute);margin:10px 4px}
+code{background:var(--rule);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+</style>
+<main id="write">
+  <div class="page">
+    <section class="prob">
+      <div class="ph"><b>PROBLEM</b>
+        <button id="pPhoto">Add photo</button><input type="file" id="pFile" accept="image/*" hidden>
+        <button id="pDrop" class="hide">Remove photo</button>
+      </div>
+      <textarea id="pText" placeholder="Paste or type the problem here. You can also paste a screenshot."></textarea>
+      <div id="pRend"></div>
+      <div id="pImgBox" class="hide"><img id="pImg" alt="Problem photo"></div>
+    </section>
+    <div class="solh">SOLUTION</div>
+    <div class="lines" id="lines"></div>
+    <div class="endadd"><button id="eMath">+ ∑ Math line</button><button id="eText">+ T Text line</button></div>
+  </div>
+  <p class="hint">Return makes a new line. Tap ∑ / T at the left of a line to switch it between math and text. In text lines, wrap math in dollar signs like <code>$x^2$</code>. Inside a math line, the <b>Aa</b> key types words and <b>∑</b> goes back to math.</p>
+</main>
+
+<style>
+.ctl{display:grid;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.row>span{font-size:14px;font-weight:700;color:var(--mute);width:6em}
+.chip{min-height:40px;border-radius:99px;font-size:15px;display:flex;align-items:center;gap:6px}
+.chip[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.sw{width:16px;height:16px;border-radius:50%;border:1px solid #8888}
+.row input{flex:1;min-width:10em;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 10px;font-size:16px}
+.shot{position:relative;margin:14px 0 8px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--card);min-height:200px;display:grid;place-items:center}
+.shot img{display:block;width:100%;height:auto}
+.busy{position:absolute;right:10px;bottom:10px;font-size:13px;background:var(--ink);color:var(--card);padding:4px 10px;border-radius:99px}
+.acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+h2{font-size:20px;margin:26px 0 8px}
+textarea.tex{width:100%;min-height:220px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+</style>
+<section id="exp" class="hide">
+  <div class="ctl">
+    <div class="row"><span>Style</span><div class="row" id="themes"></div></div>
+    <div class="row"><span>Text size</span><div class="row" id="sizes"></div></div>
+    <div class="row"><span>Equations</span><div class="row" id="aligns"></div></div>
+    <div class="row"><span>PDF page</span><div class="row" id="pages"></div></div>
+    <div class="row"><span>Footer</span><input id="foot" placeholder="Optional, e.g. Mr. Leiva · Algebra I" maxlength="80"></div>
+  </div>
+  <div class="shot"><img id="shot" alt="Your solution rendered as an image"><div class="busy" id="busy">Rendering…</div></div>
+  <p class="hint" id="shotHint">On a phone you can also long-press the image to share or save it.</p>
+  <div class="acts">
+    <button class="pri" data-save="png">Save PNG</button>
+    <button class="pri" data-save="jpg">Save JPG</button>
+    <button class="pri" data-save="pdf">Save PDF</button>
+    <button id="copyImg">Copy image</button>
+  </div>
+  <h2>LaTeX code</h2>
+  <div class="row" style="margin-bottom:8px"><button class="chip" id="lxBody" aria-pressed="true">Body only</button><button class="chip" id="lxFull" aria-pressed="false">Full document</button></div>
+  <textarea class="tex" id="tex" readonly spellcheck="false"></textarea>
+  <div class="acts" style="margin-top:8px"><button class="pri" id="copyTex">Copy LaTeX</button><button id="saveTex">Save as .txt</button><button id="saveProb" class="hide">Save problem image</button></div>
+  <p class="hint hide" id="probNote"></p>
+</section>
+</div>
+
+<style>
+.modal{position:fixed;inset:0;z-index:20;background:#0007;display:flex;align-items:flex-start;justify-content:center;padding:10vh 14px 0}
+.modal .box{width:min(560px,100%);background:var(--card);border-radius:16px;padding:14px;display:grid;gap:10px}
+.modal h3{margin:0;font-size:18px}
+.modal math-field{display:block;width:100%;font-size:24px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:var(--bg);color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:30;background:var(--ink);color:var(--card);border-radius:12px;padding:6px 6px 6px 14px;display:flex;align-items:center;gap:10px;font-size:15px;max-width:92vw;min-height:44px}
+.toast button{min-height:36px;background:none;color:inherit;border-color:#fff5}
+#stage{position:fixed;left:-10000px;top:0;width:720px}
+.card{width:720px;padding:44px 48px 40px;font-family:"Atkinson Hyperlegible",sans-serif;line-height:1.5;background:var(--cb);color:var(--ci)}
+.card .lab{font-weight:700;color:var(--ca);font-size:.68em;letter-spacing:.06em;margin-bottom:.35em}
+.card .pb{border:2px solid var(--cl);border-radius:14px;padding:.6em .8em .4em;margin-bottom:1.1em}
+.card .pb img{display:block;max-width:100%;border-radius:8px;margin:.2em 0 .5em}
+.card p{margin:0 0 .55em}
+.card .eq{margin:.15em 0 .6em}
+.card.cen .eq{text-align:center}
+.card .ft{margin-top:1.2em;padding-top:.6em;border-top:1px solid var(--cl);font-size:.68em;color:var(--cm)}
+.card mjx-container[display=true]{margin:0!important;text-align:inherit!important}
+.card svg{max-width:100%;height:auto}
+</style>
+<div id="stage"></div>
+<div id="toast" class="toast hide"><span id="toastMsg"></span><button id="toastBtn" class="hide">Undo</button></div>
+<div id="modal" class="modal hide"><div class="box"><h3>Insert math into the text line</h3><div id="modalMf"></div><div class="acts"><button id="mCancel">Cancel</button><button class="pri" id="mOk">Insert</button></div></div></div>
+
+<script>
+window.MathJax={tex:{packages:{'[+]':['ams']}},svg:{fontCache:'local'},options:{enableMenu:false,menuOptions:{settings:{assistiveMml:false}}},startup:{typeset:false,ready(){MathJax.startup.defaultReady();MathJax.startup.promise.then(()=>window.__mj&&window.__mj())}}};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js" async></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" async></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" async></script>
+<script src="https://cdn.jsdelivr.net/npm/mathlive@0.111.4/mathlive.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const uid=()=>Math.random().toString(36).slice(2,9);
+const KEY='solutionpad.v2';
+const L=(t,v)=>({id:uid(),t,v,x:v});
+const SAMPLE=()=>({sample:true,problem:{text:'A rectangle is $3$ cm longer than it is wide. Its area is $40\\text{ cm}^2$. Find its dimensions.',img:''},lines:[
+  L('text','Let $w$ be the width. Then the length is $w+3$.'),
+  L('math','w(w+3)=40'),L('math','w^2+3w-40=0'),L('math','(w+8)(w-5)=0'),L('math','w=-8\\quad\\text{or}\\quad w=5'),
+  L('text','A width can’t be negative, so $w=5$.'),
+  L('math','\\text{Width}=5\\text{ cm},\\quad\\text{Length}=8\\text{ cm}')
+]});
+const THEMES={paper:{n:'Paper',b:'#ffffff',i:'#15181c',a:'#d43f26',m:'#6b7178',l:'#e2e4e7'},chalk:{n:'Chalkboard',b:'#20392c',i:'#f3f1e7',a:'#f2d26b',m:'#b9c7bd',l:'#3d5a49'},night:{n:'Night',b:'#14171b',i:'#eef0f2',a:'#ff7a5c',m:'#99a1aa',l:'#2c3136'},blue:{n:'Blueprint',b:'#0f3a6b',i:'#f2f7fd',a:'#8fd3ff',m:'#b3c9e2',l:'#2b5584'}};
+const SIZES={S:20,M:23,L:27};
+let doc,opt={theme:'paper',size:'M',align:'left',page:'letter',foot:'',full:false};
+try{doc=JSON.parse(localStorage.getItem(KEY)||'null');Object.assign(opt,JSON.parse(localStorage.getItem(KEY+'.opt')||'{}'))}catch(e){}
+if(!doc||!Array.isArray(doc.lines))doc=SAMPLE();
+doc.problem=doc.problem||{text:'',img:''};
+let saveT,cur=null;
+const save=()=>{clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(doc));localStorage.setItem(KEY+'.opt',JSON.stringify(opt))}catch(e){try{localStorage.setItem(KEY,JSON.stringify({...doc,problem:{...doc.problem,img:''}}))}catch(_){}}},300)};
+
+/* ---------- undo history ---------- */
+const hist=[],fut=[];let lastSnap=JSON.stringify(doc),snapT;
+function snap(now){clearTimeout(snapT);const f=()=>{const s=JSON.stringify(doc);if(s!==lastSnap){hist.push(lastSnap);if(hist.length>80)hist.shift();fut.length=0;lastSnap=s;tools()}};now?f():snapT=setTimeout(f,700)}
+function changed(now){if(doc.sample){doc.sample=false;$('#sampleNote').classList.add('hide')}save();snap(now)}
+function restore(s){doc=JSON.parse(s);lastSnap=s;render();drawProblem();save();tools()}
+$('#bUndo').onclick=()=>{snap(true);if(!hist.length)return;fut.push(lastSnap);restore(hist.pop())};
+$('#bRedo').onclick=()=>{if(!fut.length)return;hist.push(lastSnap);restore(fut.pop())};
+
+/* ---------- MathLive + Photomath-style keyboard ---------- */
+try{window.MathLive&&MathLive.initVirtualKeyboardInCurrentBrowsingContext()}catch(e){}
+const MFE=window.MathfieldElement;
+if(MFE){MFE.fontsDirectory='https://cdn.jsdelivr.net/npm/mathlive@0.111.4/fonts/';MFE.soundsDirectory=null}
+const vk=window.mathVirtualKeyboard;
+const K=(latex,o={})=>({latex,class:'small',...o});
+const TXT={label:'Aa',command:['switchMode','text'],class:'action',tooltip:'Type words (text mode)'};
+const MTH={label:'∑',command:['switchMode','math'],class:'action',tooltip:'Back to math'};
+const NAV=['[left]','[right]','[backspace]','[return]'];
+const lettersRow=s=>[...s].map(c=>({latex:c,shift:c.toUpperCase()}));
+const LAYOUTS=[
+ {label:'123',tooltip:'Basic',rows:[
+  ['x','y',K('\\frac{#@}{#?}'),K('#@^{2}'),K('#@^{#?}'),'[separator-5]','7','8','9','\\div'],
+  ['a','b',K('\\sqrt{#0}'),K('\\sqrt[#?]{#0}'),K('\\left|#0\\right|'),'[separator-5]','4','5','6','\\times'],
+  ['(',')','<','>',K('#@_{#?}'),'[separator-5]','1','2','3','-'],
+  [TXT,MTH,'=','\\pi','[separator-5]','0','.',',','+',{latex:'\\pm',shift:'\\mp'}],
+  ['\\le','\\ge','\\neq','\\approx','[hide-keyboard]',...NAV]]},
+ {label:'f(x)',tooltip:'Functions & trig',rows:[
+  [K('\\sin'),K('\\cos'),K('\\tan'),K('\\cot'),K('\\sec'),K('\\csc'),K('f(#?)'),K('g(#?)'),K('\\log'),K('\\ln')],
+  [K('\\sin^{-1}'),K('\\cos^{-1}'),K('\\tan^{-1}'),K('\\log_{#?}'),K('e^{#?}'),K('10^{#?}'),K('#@!'),K('\\lfloor#0\\rfloor'),K('\\lceil#0\\rceil'),K('f^{-1}(#?)')],
+  ['\\theta','\\alpha','\\beta','\\phi',K('#@^{\\circ}'),'\\angle','\\triangle',K('\\overline{#0}'),K('\\vec{#0}'),K('(f\\circ g)(#?)')],
+  [TXT,MTH,'=',K('\\sqrt{#0}'),K('\\frac{#@}{#?}'),K('#@^{#?}'),...NAV]]},
+ {label:'∫ lim',tooltip:'Calculus',rows:[
+  [K('\\lim_{#?\\to#?}'),'\\to','\\infty',K('\\frac{d}{dx}'),K('\\frac{d#?}{d#?}'),K("#@'"),K("#@''"),K('\\frac{\\partial#?}{\\partial#?}'),'\\partial','\\nabla'],
+  [K('\\int#?\\,dx'),K('\\int_{#?}^{#?}#?\\,dx'),K('\\iint'),K('\\oint'),K('\\left.#0\\right|_{#?}^{#?}'),K('\\sum_{#?}^{#?}'),K('\\prod_{#?}^{#?}'),K('\\sum_{n=1}^{\\infty}'),'\\Delta','dx'],
+  [K('\\lim_{x\\to\\infty}'),K('\\lim_{x\\to0}'),K('\\lim_{h\\to0}'),K('#@^{+}'),K('#@^{-}'),'dy','dt','e','\\epsilon','\\delta'],
+  [TXT,MTH,'=',K('\\frac{#@}{#?}'),K('#@^{#?}'),K('#@_{#?}'),...NAV]]},
+ {label:'[ ]',tooltip:'Matrices & systems',rows:[
+  [K('\\begin{cases}#?\\\\#?\\end{cases}',{width:2}),K('\\begin{cases}#?\\\\#?\\\\#?\\end{cases}',{width:2}),K('\\begin{pmatrix}#?&#?\\\\#?&#?\\end{pmatrix}',{width:2}),K('\\begin{pmatrix}#?&#?&#?\\\\#?&#?&#?\\\\#?&#?&#?\\end{pmatrix}',{width:2}),K('\\begin{vmatrix}#?&#?\\\\#?&#?\\end{vmatrix}',{width:2})],
+  [K('\\begin{bmatrix}#?&#?\\\\#?&#?\\end{bmatrix}',{width:2}),K('\\begin{pmatrix}#?\\\\#?\\end{pmatrix}',{width:2}),K('\\begin{pmatrix}#?\\\\#?\\\\#?\\end{pmatrix}',{width:2}),K('\\binom{#?}{#?}',{width:2}),K('#@^{T}',{width:2})],
+  [K('\\cdot'),'\\parallel','\\perp','\\cong','\\sim',K('\\overleftrightarrow{#0}'),K('\\overrightarrow{#0}'),K('m\\angle #?'),'\\%',K('\\det(#?)')],
+  [TXT,MTH,'=','[',']','\\{','\\}',...NAV.slice(0,3),{label:'+ row',command:'addRowAfter',class:'action small'}]]},
+ {label:'∈ ⇒',tooltip:'Sets & logic',rows:[
+  ['\\in','\\notin','\\subset','\\subseteq','\\cup','\\cap','\\emptyset','\\setminus',K('\\{#0\\}'),'\\mid'],
+  ['\\mathbb{R}','\\mathbb{N}','\\mathbb{Z}','\\mathbb{Q}','\\mathbb{C}','\\forall','\\exists','\\neg','\\land','\\lor'],
+  ['\\Rightarrow','\\Leftrightarrow','\\rightarrow','\\equiv','\\propto','\\therefore','\\because',K('(#?,#?)'),K('[#?,#?]'),K('(#?,#?]')],
+  [TXT,MTH,'=','\\infty','-\\infty',':',...NAV]]},
+ {label:'αβγ',tooltip:'Greek',rows:[
+  ['\\alpha','\\beta','\\gamma','\\delta','\\epsilon','\\zeta','\\eta','\\theta','\\lambda','\\mu'],
+  ['\\pi','\\rho','\\sigma','\\tau','\\phi','\\chi','\\psi','\\omega','\\kappa','\\nu'],
+  ['\\Gamma','\\Delta','\\Theta','\\Lambda','\\Sigma','\\Phi','\\Psi','\\Omega','\\xi','\\varphi'],
+  [TXT,MTH,'=',',',...NAV]]},
+ {label:'abc',tooltip:'Letters & words',rows:[
+  lettersRow('qwertyuiop'),lettersRow('asdfghjkl'),
+  ['[shift]',...lettersRow('zxcvbnm'),'[backspace]'],
+  [TXT,MTH,',',{label:'space',key:' ',width:5},'.','[return]']]}
+];
+if(vk){try{vk.layouts=LAYOUTS;vk.editToolbar='none'}catch(e){}}
+const isTouch=matchMedia('(pointer: coarse)').matches;
+const clean=t=>t.replace(/\\placeholder(\[[^\]]*\])?\{[^}]*\}/g,'\\square ').trim();
+function mathField(o,ph){
+  const m=document.createElement('math-field');
+  m.value=o.v||'';if(ph)m.setAttribute('placeholder',ph);
+  m.addEventListener('input',()=>{o.v=m.value;try{o.x=clean(m.getValue('latex-expanded'))}catch(e){o.x=m.value}changed()});
+  m.addEventListener('focusin',()=>{if(!isTouch&&vk)vk.show()});
+  return m;
+}
+if(vk&&vk.addEventListener)vk.addEventListener('geometrychange',()=>{
+  const h=vk.visible?vk.boundingRect.height:0;document.body.style.paddingBottom=h+'px';
+  const a=document.activeElement;if(h&&a&&a.tagName==='MATH-FIELD'&&!a.closest('.modal'))a.scrollIntoView({block:'center',behavior:'smooth'});
+});
+
+/* ---------- MathJax rendering ---------- */
+const mjOK=()=>window.MathJax&&MathJax.tex2svg;
+function tex(t,display){const n=MathJax.tex2svg(t||'\\,',{display});n.querySelectorAll('mjx-assistive-mml').forEach(x=>x.remove());return n}
+const hasMath=t=>/\$[^$]+\$/.test(t||'');
+function inline(el,text){
+  el.textContent='';
+  String(text||'').split(/(\$[^$]+\$)/).forEach(s=>{
+    if(s.length>2&&s[0]==='$'&&s.at(-1)==='$'&&mjOK())el.appendChild(tex(s.slice(1,-1),false));
+    else if(s)el.appendChild(document.createTextNode(s));
+  });
+}
+
+/* ---------- problem ---------- */
+function grow(t){t.style.height='auto';t.style.height=t.scrollHeight+2+'px'}
+function drawProblem(){
+  const p=doc.problem,t=$('#pText');t.value=p.text||'';requestAnimationFrame(()=>grow(t));
+  $('#pRend').textContent='';probView();
+  $('#pImgBox').classList.toggle('hide',!p.img);$('#pDrop').classList.toggle('hide',!p.img);
+  $('#pPhoto').textContent=p.img?'Change photo':'Add photo';if(p.img)$('#pImg').src=p.img;
+}
+function probView(){const t=$('#pText'),r=$('#pRend'),show=hasMath(doc.problem.text)&&document.activeElement!==t;t.classList.toggle('hide',show);r.style.cursor='text';if(!show)return;inline(r,doc.problem.text)}
+$('#pText').addEventListener('blur',()=>setTimeout(probView,120));
+$('#pRend').onclick=()=>{const t=$('#pText');t.classList.remove('hide');grow(t);t.focus()};
+$('#pText').oninput=e=>{doc.problem.text=e.target.value;grow(e.target);$('#pRend').textContent='';changed()};
+async function takeImage(file){
+  try{
+    const url=URL.createObjectURL(file),img=new Image();img.src=url;await img.decode();
+    const k=Math.min(1,1400/img.naturalWidth),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
+    const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+    doc.problem.img=c.toDataURL('image/jpeg',.86);drawProblem();changed(true);toast('Problem photo added');
+  }catch(e){toast('That image could not be opened')}
+}
+$('#pPhoto').onclick=()=>$('#pFile').click();
+$('#pFile').onchange=e=>{const f=e.target.files[0];if(f)takeImage(f);e.target.value=''};
+$('#pDrop').onclick=()=>{doc.problem.img='';drawProblem();changed(true);toast('Photo removed',true)};
+document.addEventListener('paste',e=>{
+  const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));
+  if(it&&!e.target.closest?.('math-field')){e.preventDefault();takeImage(it.getAsFile())}
+});
+
+/* ---------- lines ---------- */
+const idx=id=>doc.lines.findIndex(l=>l.id===id);
+function focusLine(id,atEnd=true){
+  const el=document.querySelector(`.ln[data-id="${id}"]`);if(!el)return;
+  const f=el.querySelector('math-field,textarea');if(!f)return;
+  if(f.tagName==='TEXTAREA'){showTA(el);f.focus();if(atEnd)f.setSelectionRange(f.value.length,f.value.length)}
+  else{f.focus();if(atEnd)try{f.position=f.lastOffset}catch(e){}}
+}
+function showTA(el){const r=el.querySelector('.r'),t=el.querySelector('textarea');if(r){r.classList.add('hide');t.classList.remove('hide');grow(t)}}
+function newLine(t,after,v=''){
+  const l=L(t,v),i=after?idx(after):-1;doc.lines.splice(i<0?doc.lines.length:i+1,0,l);
+  render();changed(true);requestAnimationFrame(()=>focusLine(l.id));return l;
+}
+function delLine(id,focusPrev){
+  const i=idx(id);if(i<0)return;doc.lines.splice(i,1);
+  const prev=doc.lines[Math.max(0,i-1)];render();changed(true);if(focusPrev&&prev)requestAnimationFrame(()=>focusLine(prev.id));
+}
+function lineEl(l,n){
+  const d=document.createElement('div');d.className='ln';d.dataset.id=l.id;if(l.id===cur)d.classList.add('cur');
+  const g=document.createElement('button');g.className='gut';g.textContent=l.t==='math'?'∑':'T';
+  g.setAttribute('aria-label',(l.t==='math'?'Math':'Text')+' line '+n+' — tap to switch type');
+  g.onclick=()=>{
+    if(l.t==='math'){l.t='text';l.v=l.x?'$'+l.x+'$':''}
+    else{const m=(l.v||'').match(/^\s*\$([^$]+)\$\s*$/);l.t='math';l.v=m?m[1]:(l.v?'\\text{'+l.v.replace(/[{}\\$]/g,'')+'}':'')}
+    l.x=l.v;cur=l.id;render();changed(true);requestAnimationFrame(()=>focusLine(l.id));
+  };
+  const b=document.createElement('div');b.className='lb';
+  if(l.t==='math'){
+    const m=mathField(l,n===1?'Type math…':'');b.append(m);
+    m.addEventListener('beforeinput',e=>{
+      if(e.inputType==='insertLineBreak'){e.preventDefault();newLine('math',l.id)}
+      else if(e.inputType==='deleteContentBackward'&&!m.value&&doc.lines.length>1){e.preventDefault();delLine(l.id,true)}
+    });
+  }else{
+    const t=document.createElement('textarea');t.rows=1;t.value=l.v||'';t.placeholder='Write a sentence… use $ $ for math';
+    const r=document.createElement('div');r.className='r';
+    const upd=()=>{if(hasMath(l.v)&&document.activeElement!==t){inline(r,l.v);r.classList.remove('hide');t.classList.add('hide')}else{r.classList.add('hide');t.classList.remove('hide')}};
+    r.onclick=()=>{showTA(d);t.focus()};
+    t.oninput=()=>{l.v=l.x=t.value;grow(t);changed()};
+    t.addEventListener('beforeinput',e=>{if(e.inputType==='insertLineBreak'||e.inputType==='insertParagraph'){e.preventDefault();newLine('text',l.id)}});
+    t.addEventListener('keydown',e=>{
+      if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();newLine('text',l.id)}
+      if(e.key==='Backspace'&&!t.value&&doc.lines.length>1){e.preventDefault();delLine(l.id,true)}
+    });
+    t.addEventListener('blur',()=>setTimeout(upd,120));
+    b.append(t,r);upd();requestAnimationFrame(()=>grow(t));
+  }
+  d.append(g,b);
+  d.addEventListener('focusin',()=>setCur(l.id));
+  return d;
+}
+function setCur(id){cur=id;document.querySelectorAll('.ln').forEach(e=>e.classList.toggle('cur',e.dataset.id===id));tools()}
+function render(){
+  const host=$('#lines');host.textContent='';
+  doc.lines.forEach((l,i)=>host.append(lineEl(l,i+1)));
+  $('#sampleNote').classList.toggle('hide',!doc.sample);tools();
+}
+function tools(){
+  const i=cur?idx(cur):-1,l=doc.lines[i];
+  $('#bUndo').disabled=!hist.length&&lastSnap===JSON.stringify(doc);$('#bRedo').disabled=!fut.length;
+  $('#bInl').disabled=!l||l.t!=='text';$('#bDel').disabled=!l;$('#bUp').disabled=!l||i===0;$('#bDown').disabled=!l||i===doc.lines.length-1;
+}
+const keep=e=>e.preventDefault();
+['#bMath','#bText','#bInl','#bUp','#bDown','#bDel','#bUndo','#bRedo'].forEach(s=>$(s).addEventListener('pointerdown',keep));
+$('#bMath').onclick=$('#eMath').onclick=()=>newLine('math',cur);
+$('#bText').onclick=$('#eText').onclick=()=>newLine('text',cur);
+$('#bDel').onclick=()=>{if(!cur)return;const i=idx(cur),next=doc.lines[i+1]||doc.lines[i-1];delLine(cur);cur=next?next.id:null;tools();toast('Line deleted',true)};
+const move=d=>{const i=idx(cur),j=i+d;if(i<0||j<0||j>=doc.lines.length)return;[doc.lines[i],doc.lines[j]]=[doc.lines[j],doc.lines[i]];render();changed(true);requestAnimationFrame(()=>focusLine(cur))};
+$('#bUp').onclick=()=>move(-1);$('#bDown').onclick=()=>move(1);
+$('#newBtn').onclick=()=>{snap(true);doc={sample:false,problem:{text:'',img:''},lines:[L('math','')]};cur=null;render();drawProblem();changed(true);toast('Blank page started',true)};
+
+/* ---------- inline-math modal ---------- */
+let mTarget=null;const mObj={v:'',x:''};
+const mField=mathField(mObj);$('#modalMf').append(mField);
+mField.addEventListener('beforeinput',e=>{if(e.inputType==='insertLineBreak'){e.preventDefault();$('#mOk').click()}});
+$('#bInl').onclick=()=>{
+  const el=document.querySelector(`.ln[data-id="${cur}"]`),t=el&&el.querySelector('textarea');if(!t)return;
+  mTarget={t,l:doc.lines[idx(cur)],pos:[t.selectionStart??t.value.length,t.selectionEnd??t.value.length]};
+  mField.value='';mObj.v=mObj.x='';$('#modal').classList.remove('hide');setTimeout(()=>mField.focus(),60);
+};
+function closeModal(){$('#modal').classList.add('hide');vk&&vk.hide&&vk.hide();mTarget=null}
+$('#mCancel').onclick=closeModal;
+$('#mOk').onclick=()=>{
+  if(mTarget&&mObj.x){const{t,l,pos}=mTarget,ins='$'+mObj.x+'$';l.v=l.x=t.value.slice(0,pos[0])+ins+t.value.slice(pos[1]);const id=l.id;closeModal();render();changed(true);setTimeout(()=>{const d=document.querySelector(`.ln[data-id="${id}"]`);d&&d.querySelector('textarea').blur()},50);return}
+  closeModal();
+};
+
+/* ---------- LaTeX export ---------- */
+const escT=s=>s.replace(/\\/g,'\\textbackslash{}').replace(/([&%#_{}])/g,'\\$1').replace(/~/g,'\\textasciitilde{}').replace(/\^/g,'\\textasciicircum{}');
+const texText=t=>String(t||'').split(/(\$[^$]+\$)/).map(s=>s.length>2&&s[0]==='$'&&s.at(-1)==='$'?s:escT(s)).join('');
+function toLatex(full){
+  const out=[],p=doc.problem,hasP=(p.text||'').trim()||p.img;
+  if(hasP){out.push('\\textbf{Problem.} '+texText(p.text));if(p.img)out.push('\\begin{center}\n\\includegraphics[width=0.8\\linewidth]{problem.jpg}\n\\end{center}');out.push('\\textbf{Solution.}')}
+  let group=[];
+  const flush=()=>{if(!group.length)return;out.push(group.length===1?'\\[\n'+group[0]+'\n\\]':'\\begin{gather*}\n'+group.join(' \\\\\n')+'\n\\end{gather*}');group=[]};
+  for(const l of doc.lines){
+    if(l.t==='math'){if(l.x)group.push(l.x)}
+    else{flush();if((l.v||'').trim())out.push(texText(l.v))}
+  }
+  flush();
+  const body=out.join('\n\n');
+  if(!full)return body;
+  return '\\documentclass[12pt'+(opt.align==='left'?',fleqn':'')+']{article}\n\\usepackage{amsmath,amssymb}\n'+(p.img?'\\usepackage{graphicx}\n':'')+'\\usepackage['+(opt.page==='a4'?'a4paper':'letterpaper')+',margin=2cm]{geometry}\n\\setlength{\\parindent}{0pt}\n\\setlength{\\parskip}{6pt}\n\n\\begin{document}\n\n'+body+'\n\n\\end{document}\n';
+}
+const showTex=()=>{$('#tex').value=toLatex(opt.full);$('#lxBody').setAttribute('aria-pressed',!opt.full);$('#lxFull').setAttribute('aria-pressed',opt.full);
+  $('#saveProb').classList.toggle('hide',!doc.problem.img);$('#probNote').classList.toggle('hide',!doc.problem.img);
+  $('#probNote').textContent=doc.problem.img?'The LaTeX includes the problem photo as problem.jpg — save it next to your .tex file.':''};
+$('#lxBody').onclick=()=>{opt.full=false;showTex();save()};
+$('#lxFull').onclick=()=>{opt.full=true;showTex();save()};
+
+/* ---------- image / PDF export ---------- */
+function buildCard(){
+  const T=THEMES[opt.theme]||THEMES.paper,c=document.createElement('div');
+  c.className='card'+(opt.align==='center'?' cen':'');c.style.cssText=`--cb:${T.b};--ci:${T.i};--ca:${T.a};--cm:${T.m};--cl:${T.l};font-size:${SIZES[opt.size]||23}px`;
+  const add=(tag,cls,parent=c)=>{const e=document.createElement(tag);if(cls)e.className=cls;parent.append(e);return e};
+  const p=doc.problem,hasP=(p.text||'').trim()||p.img;
+  if(hasP){const b=add('div','pb');add('div','lab',b).textContent='PROBLEM';if((p.text||'').trim())inline(add('p','',b),p.text);if(p.img){const im=add('img','',b);im.src=p.img}add('div','lab').textContent='SOLUTION'}
+  for(const l of doc.lines){
+    if(l.t==='math'&&l.x)add('div','eq').append(tex(l.x,true));
+    if(l.t==='text'&&(l.v||'').trim())inline(add('p'),l.v);
+  }
+  if(opt.foot)add('div','ft').textContent=opt.foot;
+  c.querySelectorAll('svg').forEach(s=>{s.setAttribute('color',T.i);s.querySelectorAll('[fill=currentColor]').forEach(e=>e.setAttribute('fill',T.i));s.querySelectorAll('[stroke=currentColor]').forEach(e=>e.setAttribute('stroke',T.i));s.querySelectorAll('path,use').forEach(e=>{if(!e.getAttribute('fill'))e.setAttribute('fill',T.i)})});
+  return c;
+}
+let shot=null,imgURL=null,imgT,busyN=0;
+async function renderCard(scale){
+  const st=$('#stage');st.textContent='';const card=buildCard();st.append(card);
+  await document.fonts.ready;if(card.querySelector('img'))await Promise.all([...card.querySelectorAll('img')].map(i=>i.decode().catch(()=>{})));
+  const cuts=[...card.children].map(e=>e.offsetTop+e.offsetHeight);
+  const w=card.offsetWidth,h=card.offsetHeight;
+  const cv=await html2canvas(card,{scale,backgroundColor:(THEMES[opt.theme]||THEMES.paper).b,logging:false});
+  st.textContent='';return {cv,cuts,w,h};
+}
+async function makeImage(){
+  if(!mjOK()||!window.html2canvas){$('#busy').textContent='Loading math engine…';return}
+  const my=++busyN;$('#busy').textContent='Rendering…';$('#busy').classList.remove('hide');
+  try{
+    const r=await renderCard(1.5);if(my!==busyN)return;
+    shot=r;const blob=await new Promise(res=>r.cv.toBlob(res,'image/png'));
+    if(imgURL)URL.revokeObjectURL(imgURL);imgURL=URL.createObjectURL(blob);shot.png=blob;$('#shot').src=imgURL;$('#busy').classList.add('hide');
+  }catch(e){$('#busy').textContent='Could not render the image';console.error(e)}
+}
+async function makePDF(){
+  const {jsPDF}=window.jspdf;const r=await renderCard(2);
+  const pdf=new jsPDF({unit:'pt',format:opt.page==='a4'?'a4':'letter'});
+  const PW=pdf.internal.pageSize.getWidth(),PH=pdf.internal.pageSize.getHeight(),k=PW/r.w,pageCss=PH/k,top=36;
+  const bg=(THEMES[opt.theme]||THEMES.paper).b;
+  let y0=0,first=true;
+  while(y0<r.h-1){
+    const avail=pageCss-(first?0:top);let y1=y0+avail;
+    if(y1<r.h){const fit=r.cuts.filter(c=>c>y0+40&&c<=y1);if(fit.length)y1=Math.max(...fit)}else y1=r.h;
+    const sc=document.createElement('canvas');sc.width=r.cv.width;sc.height=Math.ceil((y1-y0)*2);
+    const g=sc.getContext('2d');g.drawImage(r.cv,0,Math.round(y0*2),sc.width,sc.height,0,0,sc.width,sc.height);
+    if(!first)pdf.addPage();
+    pdf.setFillColor(bg);pdf.rect(0,0,PW,PH,'F');
+    pdf.addImage(sc.toDataURL('image/jpeg',.92),'JPEG',0,first?0:top*k,PW,(y1-y0)*k);
+    first=false;y0=y1;
+  }
+  return pdf.output('blob');
+}
+const refresh=()=>{clearTimeout(imgT);imgT=setTimeout(makeImage,150);showTex()};
+function chips(host,list,key,lab){host.innerHTML=list.map(([k,t])=>`<button class="chip" data-k="${k}" aria-pressed="${opt[key]===k}">${lab?lab(k):t}</button>`).join('');host.onclick=e=>{const b=e.target.closest('[data-k]');if(!b)return;opt[key]=b.dataset.k;drawOpts();refresh();save()}}
+function drawOpts(){
+  chips($('#themes'),Object.entries(THEMES).map(([k,t])=>[k,t.n]),'theme',k=>{const t=THEMES[k];return`<span class="sw" style="background:${t.b};box-shadow:inset 0 0 0 4px ${t.b},inset 0 0 0 8px ${t.a}"></span>${t.n}`});
+  chips($('#sizes'),Object.keys(SIZES).map(k=>[k,k]),'size');
+  chips($('#aligns'),[['left','Left'],['center','Centered']],'align');
+  chips($('#pages'),[['letter','Letter'],['a4','A4']],'page');
+  $('#foot').value=opt.foot||'';
+}
+$('#foot').oninput=()=>{opt.foot=$('#foot').value;refresh();save()};
+
+/* ---------- tabs ---------- */
+function tab(w){
+  $('#tWrite').setAttribute('aria-selected',w==='write');$('#tExp').setAttribute('aria-selected',w==='exp');
+  $('#write').classList.toggle('hide',w!=='write');$('#exp').classList.toggle('hide',w!=='exp');$('#tools').classList.toggle('hide',w!=='write');
+  if(w==='exp'){vk&&vk.hide&&vk.hide();document.activeElement&&document.activeElement.blur&&document.activeElement.blur();drawOpts();refresh()}
+}
+$('#tWrite').onclick=()=>tab('write');$('#tExp').onclick=()=>tab('exp');
+
+/* ---------- copy / save ---------- */
+let toastT,undoFn=null;
+function toast(msg,withUndo){
+  $('#toastMsg').textContent=msg;$('#toastBtn').classList.toggle('hide',!withUndo);$('#toast').classList.remove('hide');
+  clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').classList.add('hide'),withUndo?6000:2800);
+}
+$('#toastBtn').onclick=()=>{$('#bUndo').click();$('#toast').classList.add('hide')};
+async function copyText(t,msg){try{await navigator.clipboard.writeText(t);toast(msg)}catch(e){toast('Copy blocked here — select the code and copy it by hand')}}
+$('#copyTex').onclick=()=>copyText($('#tex').value,'LaTeX copied');
+$('#tex').onfocus=e=>e.target.select();
+$('#copyImg').onclick=async()=>{
+  if(!shot||!shot.png)return toast('Image is still rendering');
+  try{await navigator.clipboard.write([new ClipboardItem({'image/png':shot.png})]);toast('Image copied — paste it in WhatsApp')}
+  catch(e){toast('Copying images is blocked here — use Save, or long-press the image')}
+};
+let dl=null;
+const tryDl=(k=0)=>{if(window.claude&&window.claude.use)window.claude.use('downloads').then(x=>{dl=x}).catch(()=>{});else if(k<20)setTimeout(()=>tryDl(k+1),250)};tryDl();
+const MIME={png:'image/png',jpg:'image/jpeg',pdf:'application/pdf',txt:'text/plain'};
+async function nativeSave(filename,data){
+  const type=MIME[filename.split('.').pop()]||'application/octet-stream',blob=data instanceof Blob?data:new Blob([data],{type});
+  const file=new File([blob],filename,{type});
+  if(isTouch&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e&&e.name==='AbortError')return}}
+  const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('Saved '+filename);
+}
+async function saveFile(filename,data){
+  if(!dl)return nativeSave(filename,data);
+  try{const r=await dl.save({filename,data});if(r&&r.status==='saved')toast('Saved '+filename)}
+  catch(e){const c=e&&e.code;if(c==='declined')return;
+    if(c==='host_unavailable')return toast('This app can’t save files — open the page in a browser');
+    toast('Could not save — try again')}
+}
+document.querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{
+  const f=b.dataset.save;
+  if(f==='png'){if(!shot||!shot.png)return toast('Image is still rendering');return saveFile('solution.png',shot.png)}
+  if(f==='jpg'){if(!shot)return toast('Image is still rendering');const c=document.createElement('canvas');c.width=shot.cv.width;c.height=shot.cv.height;const g=c.getContext('2d');g.fillStyle=(THEMES[opt.theme]||THEMES.paper).b;g.fillRect(0,0,c.width,c.height);g.drawImage(shot.cv,0,0);const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.93));return saveFile('solution.jpg',blob)}
+  if(f==='pdf'){if(!window.jspdf||!mjOK()||!window.html2canvas)return toast('PDF tools are still loading');b.disabled=true;toast('Building PDF…');try{await saveFile('solution.pdf',await makePDF())}catch(e){console.error(e);toast('Could not build the PDF')}b.disabled=false}
+});
+$('#saveTex').onclick=()=>saveFile('solution-latex.txt',$('#tex').value);
+$('#saveProb').onclick=async()=>{if(!doc.problem.img)return;const b64=atob(doc.problem.img.split(',')[1]),u8=new Uint8Array(b64.length);for(let i=0;i<b64.length;i++)u8[i]=b64.charCodeAt(i);const blob=new Blob([u8],{type:'image/jpeg'});saveFile('problem.jpg',blob)};
+
+window.__mj=()=>{if(!document.activeElement||!document.activeElement.closest('.page'))render();drawProblem();if(!$('#exp').classList.contains('hide'))refresh()};
+const waitH2C=setInterval(()=>{if(window.html2canvas){clearInterval(waitH2C);if(!$('#exp').classList.contains('hide'))refresh()}},300);
+render();drawProblem();showTex();
+if(location.hash==='#export')tab('exp');
+}
+</script>
+</body>
+</html>
