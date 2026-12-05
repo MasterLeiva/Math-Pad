@@ -56,6 +56,7 @@ header .sp{flex:1}
     <span class="sep"></span>
     <button id="bMath">+ ∑ Math line</button>
     <button id="bText">+ T Text line</button>
+    <button id="bElim">+ ⊞ Elimination</button>
     <button id="bInl" disabled>Insert math in text</button>
     <span class="sep"></span>
     <button id="bUp" aria-label="Move line up" disabled>↑</button>
@@ -87,7 +88,19 @@ header .sp{flex:1}
 math-field::part(menu-toggle),math-field::part(virtual-keyboard-toggle){display:none}
 .lb textarea{width:100%;border:0;background:transparent;font-size:18px;line-height:1.45;resize:none;overflow:hidden;padding:6px 0;outline:none}
 .lb .r{width:100%;font-size:18px;line-height:1.6;padding:6px 0;cursor:text;overflow-x:auto}
-.endadd{display:flex;gap:8px;padding:10px 14px 14px}
+.elim{width:100%;padding:2px 0 4px}
+.er{display:flex;align-items:center;gap:4px;border-bottom:2px solid transparent;padding:1px 0}
+.er.ul{border-bottom-color:var(--ink)}
+.er .op{flex:none;width:34px;min-height:34px;padding:0;border-radius:8px;font-size:18px}
+.lb .er math-field{flex:1;font-size:22px}
+.er input{flex:none;width:4.6em;min-height:34px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 6px;font-size:14px}
+.er .ic{width:34px;min-height:34px}
+.er .ic svg{width:18px;height:18px}
+.er .ulb[aria-pressed=true]{color:var(--acc)}
+.elim .prev{margin-top:6px;overflow-x:auto;font-size:18px}
+.elim .minis{margin-top:6px}
+.mini{min-height:34px;font-size:13px;padding:0 10px;border-radius:99px;color:var(--mute)}
+.endadd{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px 14px}
 .endadd button{flex:1;border-style:dashed;min-height:48px}
 .hint{font-size:14px;color:var(--mute);margin:10px 4px}
 code{background:var(--rule);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
@@ -105,9 +118,9 @@ code{background:var(--rule);padding:1px 5px;border-radius:5px;overflow-wrap:anyw
     </section>
     <div class="solh">SOLUTION</div>
     <div class="lines" id="lines"></div>
-    <div class="endadd"><button id="eMath">+ ∑ Math line</button><button id="eText">+ T Text line</button></div>
+    <div class="endadd"><button id="eMath">+ ∑ Math line</button><button id="eText">+ T Text line</button><button id="eElim">+ ⊞ Elimination</button></div>
   </div>
-  <p class="hint">Return makes a new line. Tap ∑ / T at the left of a line to switch it between math and text. In text lines, wrap math in dollar signs like <code>$x^2$</code>. Inside a math line, the <b>Aa</b> key types words and <b>∑</b> goes back to math.</p>
+  <p class="hint">Return makes a new line. Tap ∑ / T at the left of a line to switch it between math and text. In text lines, wrap math in dollar signs like <code>$x^2$</code>. Inside a math line, the <b>Aa</b> key types words and <b>∑</b> goes back to math. To cross out (cancel) terms, select them and tap the struck-through key on the 123 tab; hold it for other styles. <b>Elimination</b> stacks a system of equations with like terms lined up and a line under the sum.</p>
 </main>
 
 <style>
@@ -173,7 +186,7 @@ textarea.tex{width:100%;min-height:220px;border:1px solid var(--line);border-rad
 <div id="modal" class="modal hide"><div class="box"><h3>Insert math into the text line</h3><div id="modalMf"></div><div class="acts"><button id="mCancel">Cancel</button><button class="pri" id="mOk">Insert</button></div></div></div>
 
 <script>
-window.MathJax={tex:{packages:{'[+]':['ams']}},svg:{fontCache:'local'},options:{enableMenu:false,menuOptions:{settings:{assistiveMml:false}}},startup:{typeset:false,ready(){MathJax.startup.defaultReady();MathJax.startup.promise.then(()=>window.__mj&&window.__mj())}}};
+window.MathJax={loader:{load:['[tex]/cancel']},tex:{packages:{'[+]':['ams','cancel']}},svg:{fontCache:'local'},options:{enableMenu:false,menuOptions:{settings:{assistiveMml:false}}},startup:{typeset:false,ready(){MathJax.startup.defaultReady();MathJax.startup.promise.then(()=>window.__mj&&window.__mj())}}};
 </script>
 <script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js" async></script>
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" async></script>
@@ -224,7 +237,7 @@ const LAYOUTS=[
   ['a','b',K('\\sqrt{#0}'),K('\\sqrt[#?]{#0}'),K('\\left|#0\\right|'),'[separator-5]','4','5','6','\\times'],
   ['(',')','<','>',K('#@_{#?}'),'[separator-5]','1','2','3','-'],
   [TXT,MTH,'=','\\pi','[separator-5]','0','.',',','+',{latex:'\\pm',shift:'\\mp'}],
-  ['\\le','\\ge','\\neq','\\approx','[hide-keyboard]',...NAV]]},
+  ['\\le','\\ge','\\neq','\\approx',K('\\cancel{#0}',{label:'<span style="font:italic 22px serif;text-decoration:line-through;text-decoration-thickness:2px">ab</span>',variants:['\\bcancel{#0}','\\xcancel{#0}'],tooltip:'Cancel (cross out) — select first'}),'[hide-keyboard]',...NAV]]},
  {label:'f(x)',tooltip:'Functions & trig',rows:[
   [K('\\sin'),K('\\cos'),K('\\tan'),K('\\cot'),K('\\sec'),K('\\csc'),K('f(#?)'),K('g(#?)'),K('\\log'),K('\\ln')],
   [K('\\sin^{-1}'),K('\\cos^{-1}'),K('\\tan^{-1}'),K('\\log_{#?}'),K('e^{#?}'),K('10^{#?}'),K('#@!'),K('\\lfloor#0\\rfloor'),K('\\lceil#0\\rceil'),K('f^{-1}(#?)')],
@@ -272,7 +285,7 @@ if(vk&&vk.addEventListener)vk.addEventListener('geometrychange',()=>{
 
 /* ---------- MathJax rendering ---------- */
 const mjOK=()=>window.MathJax&&MathJax.tex2svg;
-function tex(t,display){const n=MathJax.tex2svg(t||'\\,',{display});n.querySelectorAll('mjx-assistive-mml').forEach(x=>x.remove());return n}
+function tex(t,display){const n=MathJax.tex2svg(t||'\\,',{display});n.querySelectorAll('mjx-assistive-mml').forEach(x=>x.remove());n.querySelectorAll('line[data-line]').forEach(x=>{x.setAttribute('stroke','currentColor');x.setAttribute('stroke-width','60')});return n}
 const hasMath=t=>/\$[^$]+\$/.test(t||'');
 function inline(el,text){
   el.textContent='';
@@ -320,7 +333,7 @@ function focusLine(id,atEnd=true){
 }
 function showTA(el){const r=el.querySelector('.r'),t=el.querySelector('textarea');if(r){r.classList.add('hide');t.classList.remove('hide');grow(t)}}
 function newLine(t,after,v=''){
-  const l=L(t,v),i=after?idx(after):-1;doc.lines.splice(i<0?doc.lines.length:i+1,0,l);
+  const l=L(t,v),i=after?idx(after):-1;if(t==='elim')l.rows=[{op:'',v:'',x:''},{op:'+',v:'',x:'',line:true},{op:'',v:'',x:''}];doc.lines.splice(i<0?doc.lines.length:i+1,0,l);
   render();changed(true);requestAnimationFrame(()=>focusLine(l.id));return l;
 }
 function delLine(id,focusPrev){
@@ -329,15 +342,16 @@ function delLine(id,focusPrev){
 }
 function lineEl(l,n){
   const d=document.createElement('div');d.className='ln';d.dataset.id=l.id;if(l.id===cur)d.classList.add('cur');
-  const g=document.createElement('button');g.className='gut';g.textContent=l.t==='math'?'∑':'T';
-  g.setAttribute('aria-label',(l.t==='math'?'Math':'Text')+' line '+n+' — tap to switch type');
-  g.onclick=()=>{
+  const g=document.createElement('button');g.className='gut';g.textContent=l.t==='math'?'∑':l.t==='elim'?'⊞':'T';
+  g.setAttribute('aria-label',l.t==='elim'?'Elimination block '+n:(l.t==='math'?'Math':'Text')+' line '+n+' — tap to switch type');
+  g.onclick=()=>{if(l.t==='elim')return;
     if(l.t==='math'){l.t='text';l.v=l.x?'$'+l.x+'$':''}
     else{const m=(l.v||'').match(/^\s*\$([^$]+)\$\s*$/);l.t='math';l.v=m?m[1]:(l.v?'\\text{'+l.v.replace(/[{}\\$]/g,'')+'}':'')}
     l.x=l.v;cur=l.id;render();changed(true);requestAnimationFrame(()=>focusLine(l.id));
   };
   const b=document.createElement('div');b.className='lb';
-  if(l.t==='math'){
+  if(l.t==='elim')elimEditor(l,b);
+  else if(l.t==='math'){
     const m=mathField(l,n===1?'Type math…':'');b.append(m);
     m.addEventListener('beforeinput',e=>{
       if(e.inputType==='insertLineBreak'){e.preventDefault();newLine('math',l.id)}
@@ -361,6 +375,64 @@ function lineEl(l,n){
   d.addEventListener('focusin',()=>setCur(l.id));
   return d;
 }
+const OPS=['','+','-'],OPL={'':'·','+':'+','-':'−'};
+function elimEditor(l,b){
+  const box=document.createElement('div');box.className='elim';b.append(box);
+  const list=document.createElement('div'),prev=document.createElement('div');prev.className='prev';
+  let pT;const upd=()=>{clearTimeout(pT);pT=setTimeout(()=>{prev.textContent='';if(mjOK()&&l.rows.some(r=>r.x))prev.append(tex(elimTex(l.rows),true))},250)};
+  const draw=(focusK)=>{list.textContent='';l.rows.forEach((r,k)=>{
+    const row=document.createElement('div');row.className='er'+(r.line?' ul':'');
+    const op=document.createElement('button');op.className='op';op.textContent=OPL[r.op||''];op.setAttribute('aria-label','Operation for this row');
+    op.onclick=()=>{r.op=OPS[(OPS.indexOf(r.op||'')+1)%3];op.textContent=OPL[r.op];upd();changed(true)};
+    const m=mathField(r,k===0?'2x+3y=7':'');m.addEventListener('input',upd);
+    m.addEventListener('beforeinput',e=>{
+      if(e.inputType==='insertLineBreak'){e.preventDefault();l.rows.splice(k+1,0,{op:'',v:'',x:''});draw(k+1);upd();changed(true)}
+      else if(e.inputType==='deleteContentBackward'&&!m.value&&l.rows.length>1){e.preventDefault();l.rows.splice(k,1);draw(Math.max(0,k-1));upd();changed(true)}
+    });
+    const note=document.createElement('input');note.value=r.note||'';note.placeholder='note';note.setAttribute('aria-label','Note for this row, e.g. ×2');
+    note.oninput=()=>{r.note=note.value;upd();changed()};
+    const ul=document.createElement('button');ul.className='ic ulb';ul.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 18h16"/><path d="M8 6v6a4 4 0 008 0V6"/></svg>';
+    ul.setAttribute('aria-label','Line under this row');ul.setAttribute('aria-pressed',!!r.line);
+    ul.onclick=()=>{r.line=!r.line;row.classList.toggle('ul',r.line);ul.setAttribute('aria-pressed',r.line);upd();changed(true)};
+    const x=document.createElement('button');x.className='ic';x.textContent='×';x.setAttribute('aria-label','Remove row');
+    x.onclick=()=>{if(l.rows.length<2)return;l.rows.splice(k,1);draw();upd();changed(true)};
+    row.append(op,m,note,ul,x);list.append(row);
+    if(k===focusK)requestAnimationFrame(()=>m.focus());
+  })};
+  const minis=document.createElement('div');minis.className='minis';
+  const add=document.createElement('button');add.className='mini';add.textContent='+ Row';add.onclick=()=>{l.rows.push({op:'',v:'',x:''});draw(l.rows.length-1);changed(true)};
+  minis.append(add);box.append(list,minis,prev);draw();upd();
+}
+function topIdx(s,ch){let d=0;for(let i=0;i<s.length;i++){const c=s[i];if('{(['.includes(c))d++;else if('})]'.includes(c))d--;else if(d===0&&c===ch&&s[i-1]!=='\\')return i}return -1}
+function terms(s){
+  const out=[];let d=0,cur='';
+  for(let i=0;i<s.length;i++){const c=s[i];
+    if('{(['.includes(c))d++;else if('})]'.includes(c))d--;
+    if(d===0&&(c==='+'||c==='-')&&cur.trim()&&!/[\^_\\]$/.test(cur.trim())){out.push(cur);cur=c;continue}
+    cur+=c}
+  if(cur.trim())out.push(cur);
+  return out.map(t=>{t=t.trim();let sg='+';if(t[0]==='+'||t[0]==='-'){sg=t[0];t=t.slice(1).trim()}
+    const k=t.replace(/^((\d+(\.\d+)?)|\\frac\{\d+\}\{\d+\}|\\cdot|\s)+/,'').replace(/\\cancel\{([^}]*)\}/g,'$1');return{sg,t,k}});
+}
+function elimTex(rows){
+  const P=rows.map(r=>{const x=(r.x||'').trim(),e=topIdx(x,'=');return e<0?{raw:x,r}:{lhs:terms(x.slice(0,e)),rhs:x.slice(e+1).trim(),r}});
+  let keys=[];P.forEach(p=>p.lhs&&p.lhs.forEach(t=>{if(!keys.includes(t.k))keys.push(t.k)}));
+  keys.sort((a,b)=>(a==='')-(b===''));if(!keys.length)keys=[''];
+  const opT={'+':'+','-':'-'};
+  const note=n=>n?('\\quad\\text{'+n.replace(/[\\{}$&%#_^~]/g,'').replace(/×/g,'}\\times\\text{')+'}').replace(/\\text\{\}/g,''):'';
+  const L=P.map(p=>{
+    const c=[opT[p.r.op]||''];
+    if(!p.lhs){c.push(p.raw);for(let i=1;i<keys.length;i++)c.push('');c.push('')}
+    else{let first=true;
+      for(const k of keys){const ts=p.lhs.filter(t=>t.k===k);if(!ts.length){c.push('');continue}
+        const body=ts.map((t,j)=>(j?(t.sg==='-'?'-':'+'):'')+t.t).join('');
+        if(first){c.push((ts[0].sg==='-'?'-':'')+body);first=false}else c.push('{}'+(ts[0].sg==='-'?'-':'+')+body)}
+      c.push('{}={}'+p.rhs)}
+    c.push(note(p.r.note));return c.join(' & ');
+  });
+  let out='';L.forEach((row,i)=>{out+=row;if(i<L.length-1)out+=' \\\\'+(P[i].r.line?' \\hline':'')+'\n';else if(P[i].r.line)out+=' \\\\ \\hline'});
+  return '\\begin{array}{r'+'r'.repeat(keys.length)+'ll}\n'+out+'\n\\end{array}';
+}
 function setCur(id){cur=id;document.querySelectorAll('.ln').forEach(e=>e.classList.toggle('cur',e.dataset.id===id));tools()}
 function render(){
   const host=$('#lines');host.textContent='';
@@ -373,9 +445,10 @@ function tools(){
   $('#bInl').disabled=!l||l.t!=='text';$('#bDel').disabled=!l;$('#bUp').disabled=!l||i===0;$('#bDown').disabled=!l||i===doc.lines.length-1;
 }
 const keep=e=>e.preventDefault();
-['#bMath','#bText','#bInl','#bUp','#bDown','#bDel','#bUndo','#bRedo'].forEach(s=>$(s).addEventListener('pointerdown',keep));
+['#bMath','#bText','#bElim','#bInl','#bUp','#bDown','#bDel','#bUndo','#bRedo'].forEach(s=>$(s).addEventListener('pointerdown',keep));
 $('#bMath').onclick=$('#eMath').onclick=()=>newLine('math',cur);
 $('#bText').onclick=$('#eText').onclick=()=>newLine('text',cur);
+$('#bElim').onclick=$('#eElim').onclick=()=>newLine('elim',cur);
 $('#bDel').onclick=()=>{if(!cur)return;const i=idx(cur),next=doc.lines[i+1]||doc.lines[i-1];delLine(cur);cur=next?next.id:null;tools();toast('Line deleted',true)};
 const move=d=>{const i=idx(cur),j=i+d;if(i<0||j<0||j>=doc.lines.length)return;[doc.lines[i],doc.lines[j]]=[doc.lines[j],doc.lines[i]];render();changed(true);requestAnimationFrame(()=>focusLine(cur))};
 $('#bUp').onclick=()=>move(-1);$('#bDown').onclick=()=>move(1);
@@ -407,12 +480,13 @@ function toLatex(full){
   const flush=()=>{if(!group.length)return;out.push(group.length===1?'\\[\n'+group[0]+'\n\\]':'\\begin{gather*}\n'+group.join(' \\\\\n')+'\n\\end{gather*}');group=[]};
   for(const l of doc.lines){
     if(l.t==='math'){if(l.x)group.push(l.x)}
+    else if(l.t==='elim'){flush();if(l.rows.some(r=>r.x))out.push('\\[\n'+elimTex(l.rows)+'\n\\]')}
     else{flush();if((l.v||'').trim())out.push(texText(l.v))}
   }
   flush();
   const body=out.join('\n\n');
   if(!full)return body;
-  return '\\documentclass[12pt'+(opt.align==='left'?',fleqn':'')+']{article}\n\\usepackage{amsmath,amssymb}\n'+(p.img?'\\usepackage{graphicx}\n':'')+'\\usepackage['+(opt.page==='a4'?'a4paper':'letterpaper')+',margin=2cm]{geometry}\n\\setlength{\\parindent}{0pt}\n\\setlength{\\parskip}{6pt}\n\n\\begin{document}\n\n'+body+'\n\n\\end{document}\n';
+  return '\\documentclass[12pt'+(opt.align==='left'?',fleqn':'')+']{article}\n\\usepackage{amsmath,amssymb,array,cancel}\n'+(p.img?'\\usepackage{graphicx}\n':'')+'\\usepackage['+(opt.page==='a4'?'a4paper':'letterpaper')+',margin=2cm]{geometry}\n\\setlength{\\parindent}{0pt}\n\\setlength{\\parskip}{6pt}\n\n\\begin{document}\n\n'+body+'\n\n\\end{document}\n';
 }
 const showTex=()=>{$('#tex').value=toLatex(opt.full);$('#lxBody').setAttribute('aria-pressed',!opt.full);$('#lxFull').setAttribute('aria-pressed',opt.full);
   $('#saveProb').classList.toggle('hide',!doc.problem.img);$('#probNote').classList.toggle('hide',!doc.problem.img);
@@ -429,6 +503,7 @@ function buildCard(){
   if(hasP){const b=add('div','pb');add('div','lab',b).textContent='PROBLEM';if((p.text||'').trim())inline(add('p','',b),p.text);if(p.img){const im=add('img','',b);im.src=p.img}add('div','lab').textContent='SOLUTION'}
   for(const l of doc.lines){
     if(l.t==='math'&&l.x)add('div','eq').append(tex(l.x,true));
+    if(l.t==='elim'&&l.rows.some(r=>r.x))add('div','eq').append(tex(elimTex(l.rows),true));
     if(l.t==='text'&&(l.v||'').trim())inline(add('p'),l.v);
   }
   if(opt.foot)add('div','ft').textContent=opt.foot;
